@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d10" />
+  <title>GNM Live</title>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <h1>GNM Live</h1>
+        <p>Real-time head tracking</p>
+      </div>
+    </div>
+    <div id="status" class="status" data-state="off"><span class="dot"></span><span id="status-text">Disconnected</span></div>
+  </header>
+
+  <main class="layout">
+    <section class="stage-col">
+      <div id="stage" class="stage">
+        <canvas id="view"></canvas>
+
+        <!-- start screen -->
+        <div id="empty" class="empty">
+          <div class="empty-card">
+            <h2>Start tracking</h2>
+            <p>Choose a source. The mesh and the 68 OpenXR blendshapes update live.</p>
+            <div class="empty-actions">
+              <button class="big" data-start="camera">
+                <svg viewBox="0 0 24 24"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                <span>Use camera</span>
+              </button>
+              <button class="big" data-start="file">
+                <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M5 20h14"/></svg>
+                <span>Upload video</span>
+              </button>
+              <button class="big" data-start="sample">
+                <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <span>Try a sample</span>
+              </button>
+            </div>
+            <p id="secure-warning" class="warn" hidden>The camera needs <strong>HTTPS</strong> or <strong>localhost</strong>. Open the <code>https://…:8443</code> address, or use a video file or a sample.</p>
+          </div>
+        </div>
+
+        <!-- overlays -->
+        <div id="stats" class="stats" hidden>
+          <span class="chip"><b id="st-fps">–</b> fps</span>
+          <span class="chip"><b id="st-lat">–</b> ms latency</span>
+          <span class="chip"><b id="st-err">–</b> px error</span>
+          <button id="st-more" class="chip chip-btn" title="Details">⋯</button>
+          <pre id="st-detail" class="stats-detail" hidden></pre>
+        </div>
+        <div id="notice" class="notice" hidden>No face detected</div>
+        <div id="rec-badge" class="rec-badge" hidden><span class="rec-dot"></span>REC <span id="rec-time">0:00</span></div>
+
+        <div id="compare" class="compare" hidden>
+          <div class="compare-line"></div>
+          <button class="compare-handle" aria-label="Drag to compare">
+            <svg viewBox="0 0 24 24"><path d="m9 7-5 5 5 5M15 7l5 5-5 5"/></svg>
+          </button>
+          <span class="compare-label left">Input</span>
+          <span class="compare-label right">Overlay</span>
+        </div>
+
+        <!-- floating toolbar -->
+        <div id="toolbar" class="toolbar" hidden>
+          <button id="btn-stop" class="tb" title="Stop">
+            <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span>Stop</span>
+          </button>
+          <button id="btn-record" class="tb" title="Record video and blendshapes">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" class="fill"/></svg><span id="rec-label">Record</span>
+          </button>
+          <span class="tb-sep"></span>
+          <button id="btn-flip" class="tb icon" title="Switch camera" hidden>
+            <svg viewBox="0 0 24 24"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><path d="M9 13a3 3 0 0 1 5.2-2M15 13a3 3 0 0 1-5.2 2"/></svg>
+          </button>
+          <button id="btn-mirror" class="tb icon toggle" title="Mirror">
+            <svg viewBox="0 0 24 24"><path d="M12 3v18M9 7 4 17h5zM15 7l5 10h-5z"/></svg>
+          </button>
+          <button id="btn-compare" class="tb icon toggle" title="Compare input and overlay">
+            <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/></svg>
+          </button>
+          <button id="btn-stats" class="tb icon toggle on" title="Statistics">
+            <svg viewBox="0 0 24 24"><path d="M5 19V11M10 19V5M15 19v-6M20 19V9"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="downloads" class="downloads" hidden>
+        <div class="dl-head">
+          <strong>Recording ready</strong>
+          <span id="dl-info"></span>
+          <button id="dl-close" class="link" aria-label="Dismiss">✕</button>
+        </div>
+        <div id="dl-links" class="dl-links"></div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="source" class="on">Source</button>
+        <button role="tab" data-tab="model">Model</button>
+        <button role="tab" data-tab="display">Display</button>
+        <button role="tab" data-tab="blend">Blendshapes</button>
+      </nav>
+
+      <!-- SOURCE -->
+      <section class="tab-page" data-page="source">
+        <div class="field">
+          <span class="label">Input</span>
+          <div class="seg" id="source-seg">
+            <button data-source="camera" class="on">Camera</button>
+            <button data-source="file">Video file</button>
+            <button data-source="sample">Sample</button>
+          </div>
+        </div>
+        <div class="field" id="camera-fields">
+          <span class="label">Facing</span>
+          <div class="seg" id="facing-seg">
+            <button data-facing="user" class="on">Front</button>
+            <button data-facing="environment">Back</button>
+          </div>
+          <label class="label" id="device-label" for="device" hidden>Device</label>
+          <select id="device" hidden></select>
+        </div>
+        <div class="field" id="file-fields" hidden>
+          <span class="label">Video file</span>
+          <label class="file">
+            <input type="file" id="file" accept="video/*" />
+            <span id="file-name">Choose a video…</span>
+          </label>
+        </div>
+        <div class="field" id="sample-fields" hidden>
+          <label class="label" for="sample">Sample clip</label>
+          <select id="sample"></select>
+        </div>
+        <div class="field">
+          <label class="label" for="send-size">Upload resolution</label>
+          <select id="send-size">
+            <option value="480">480 px — fastest</option>
+            <option value="640" selected>640 px — recommended</option>
+            <option value="960">960 px — sharper landmarks</option>
+          </select>
+          <p class="hint">Frames are downscaled on the device before being sent to the server.</p>
+        </div>
+        <button id="btn-start" class="primary wide">Start</button>
+      </section>
+
+      <!-- MODEL -->
+      <section class="tab-page" data-page="model" hidden>
+        <div class="field">
+          <span class="label">Preset</span>
+          <div id="preset-cards" class="cards"></div>
+        </div>
+        <details class="advanced">
+          <summary>Advanced</summary>
+          <div class="field">
+            <label class="label" for="steps">Fitting iterations</label>
+            <select id="steps"></select>
+            <p class="hint">More iterations align the mesh more closely to the landmarks. 0 uses the regression only.</p>
+          </div>
+          <div class="field">
+            <label class="label" for="fov">Camera field of view <output id="fov-out">60°</output></label>
+            <input type="range" id="fov" min="30" max="100" step="1" value="60" />
+            <p class="hint">Diagonal FOV assumed for the camera. Phone front cameras are usually 70–80°.</p>
+          </div>
+          <div class="field">
+            <label class="label" for="lm-model">Landmark model</label>
+            <select id="lm-model"></select>
+          </div>
+          <div class="field">
+            <label class="label" for="gmr-model">Regression model</label>
+            <select id="gmr-model"></select>
+          </div>
+        </details>
+      </section>
+
+      <!-- DISPLAY -->
+      <section class="tab-page" data-page="display" hidden>
+        <div class="field">
+          <span class="label">Mesh</span>
+          <div class="seg" id="mesh-seg">
+            <button data-mesh="solid-wire" class="on">Solid + grid</button>
+            <button data-mesh="solid">Solid</button>
+            <button data-mesh="wire">Grid</button>
+            <button data-mesh="none">Hidden</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="label">Skin color</span>
+          <div class="swatches" id="swatches">
+            <button style="--c:#3a93d6" data-color="#3a93d6" class="on" title="Blue"></button>
+            <button style="--c:#b8c0cc" data-color="#b8c0cc" title="Clay"></button>
+            <button style="--c:#d9a98c" data-color="#d9a98c" title="Warm"></button>
+            <button style="--c:#8a6a58" data-color="#8a6a58" title="Deep"></button>
+            <button style="--c:#6fbf8f" data-color="#6fbf8f" title="Green"></button>
+            <label class="swatch-custom" title="Custom color"><input type="color" id="skin-color" value="#3a93d6" /></label>
+          </div>
+        </div>
+        <div class="field">
+          <label class="label" for="opacity">Opacity <output id="opacity-out">100%</output></label>
+          <input type="range" id="opacity" min="0.1" max="1" step="0.05" value="1" />
+        </div>
+        <div class="field">
+          <label class="switch"><input type="checkbox" id="ao-on" checked /><span class="track"></span>Ambient occlusion <small>mouth &amp; eyes</small></label>
+          <label class="label sub" for="ao-strength">Strength <output id="ao-out">100%</output></label>
+          <input type="range" id="ao-strength" min="0" max="1" step="0.05" value="1" />
+        </div>
+        <div class="field">
+          <label class="switch"><input type="checkbox" id="show-video" checked /><span class="track"></span>Show video</label>
+          <label class="switch"><input type="checkbox" id="show-points" /><span class="track"></span>Show 2D landmarks <small>729</small></label>
+        </div>
+      </section>
+
+      <!-- BLENDSHAPES -->
+      <section class="tab-page" data-page="blend" hidden>
+        <div class="bs-tools">
+          <input type="search" id="bs-filter" placeholder="Filter blendshapes…" />
+          <div class="seg small" id="bs-sort">
+            <button data-sort="group" class="on">By region</button>
+            <button data-sort="active">Most active</button>
+          </div>
+        </div>
+        <p class="hint">68 OpenXR face expressions, 0–1. Recording saves them per frame as JSON and CSV.</p>
+        <div id="bars" class="bars"></div>
+      </section>
+    </aside>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
