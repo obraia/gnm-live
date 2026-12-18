@@ -1,0 +1,19 @@
+# Generated models and local config
+data/
+certs/
+*.engine
+*.onnx
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Web
+web/node_modules/
+web/dist/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/

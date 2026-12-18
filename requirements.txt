@@ -1,0 +1,21 @@
+# GNM (prediction models, GNM Head, OpenXR mapper). Pinned to the commit GNM Live was tested with.
+google-gnm[predict] @ git+https://github.com/google/GNM.git@1acea7d27b074e1e9d70e1f411b67ef383344b11
+
+# Real-time fitting on the GPU
+jax[cuda12]>=0.7
+
+# TensorRT inference
+tensorrt-cu13>=10.13
+polygraphy>=0.49
+
+# Model conversion (TFLite -> ONNX -> TensorRT); only needed by scripts/prepare_models.py
+tf2onnx==1.17.0
+onnx>=1.17
+onnxruntime>=1.20
+onnxconverter-common>=1.14
+
+# Server
+fastapi>=0.115
+uvicorn[standard]>=0.30
+opencv-python-headless>=4.10
+websockets>=13
