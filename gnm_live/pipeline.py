@@ -189,6 +189,7 @@ class Session:
 
   def __init__(self, settings: Settings | None = None):
     self.settings = settings or Settings()
+    self.out_r = None             # last rotations sent, kept across resets so the output form stays continuous
     self.reset()
 
   def reset(self):
@@ -323,7 +324,11 @@ class Session:
     xr = _openxr().pca_to_openxr(x['e'][None], left_eye_rotation=x['r'][None, le], right_eye_rotation=x['r'][None, re])[0]
     T['openxr'] = time.perf_counter() - t4
 
-    return FrameResult(ok=True, vertices=verts, landmarks=pts, K=K, rotations=x['r'], translation=x['t'],
+    # same rotation, but in the form closest to the last output: no 360-degree jumps in the stream or recordings
+    rot = x['r'] if self.out_r is None else _nearest_rotvec(x['r'], self.out_r)
+    self.out_r = rot
+
+    return FrameResult(ok=True, vertices=verts, landmarks=pts, K=K, rotations=rot, translation=x['t'],
                        openxr=np.asarray(xr, np.float32), timings=_ms(T, t0), info=info)
 
 

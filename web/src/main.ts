@@ -665,6 +665,7 @@ function buildControls() {
   };
   $<HTMLInputElement>('ao-on').onchange = applyAO;
   $<HTMLInputElement>('ao-strength').oninput = applyAO;
+  applyAO();   // off by default (index.html)
   $<HTMLInputElement>('show-video').onchange = (e) => { renderer.showVideo = (e.target as HTMLInputElement).checked; renderer.redraw(); };
   $<HTMLInputElement>('show-points').onchange = (e) => { renderer.showPoints = (e.target as HTMLInputElement).checked; renderer.redraw(); };
 
