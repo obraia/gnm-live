@@ -155,6 +155,20 @@ def intrinsics(width: int, height: int, fov_deg: float) -> np.ndarray:
   return np.array([[f, 0, width / 2.0], [0, f, height / 2.0], [0, 0, 1]], np.float32)
 
 
+def _nearest_rotvec(r: np.ndarray, ref: np.ndarray) -> np.ndarray:
+  """Per joint, the axis-angle vector equivalent to `r` that is closest to `ref`.
+
+  Near 180° the same rotation has two vectors, r and r * (1 - 2π/|r|), and the regressor can switch between
+  them from one frame to the next (a head facing the camera is ~180° about x). The temporal term compares
+  vectors, so it must see the previous rotation in the same form as the current one.
+  """
+  r = np.asarray(r, np.float32)
+  n = np.linalg.norm(r, axis=-1, keepdims=True)
+  alt = r * (1.0 - 2.0 * np.pi / np.maximum(n, 1e-8))
+  closer = np.linalg.norm(alt - ref, axis=-1, keepdims=True) < np.linalg.norm(r - ref, axis=-1, keepdims=True)
+  return np.where(closer & (n > 1e-8), alt, r).astype(np.float32)
+
+
 @dataclass
 class FrameResult:
   ok: bool
@@ -282,6 +296,8 @@ class Session:
     # 4) fitting, warm-started from the previous frame (or GMR only)
     gmr_p = {'e': e_g, 'r': r_g, 't': t_g, 'i': self.identity}
     prev = self.prev or gmr_p
+    if self.prev:
+      prev = prev | {'r': _nearest_rotvec(prev['r'], r_g)}
     init = {'e': 0.5 * (prev['e'] + e_g), 'r': r_g, 't': t_g, 'i': prev['i']} if self.prev else gmr_p
     weight = np.where(inside, 1.0 / (1.0 + (sig / max(med_sigma, 1e-6)) ** 2), 0.0).astype(np.float32)
     scale = float(np.max(np.ptp(pts[inside], axis=0)))
