@@ -347,6 +347,7 @@ async function start() {
     $('toolbar').hidden = false;
     $('stats').hidden = !$('btn-stats').classList.contains('on');
     $('compare').hidden = !$('btn-compare').classList.contains('on');
+    placeSplit();   // stop() hid the split, so the renderer must be told again
   } catch (e) {
     stopSource();
     const msg = e instanceof Error ? e.message : String(e);
